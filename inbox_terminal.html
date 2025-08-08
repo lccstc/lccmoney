@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INBOX TERMINAL - Message Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            overflow: hidden;
+            font-size: 13px;
+        }
+
+        /* 终端头部 */
+        .terminal-header {
+            height: 40px;
+            background: linear-gradient(180deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-bottom: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 12px;
+        }
+
+        .terminal-title {
+            color: #00ff88;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .terminal-stats {
+            display: flex;
+            gap: 24px;
+        }
+
+        .stat-item {
+            color: #888;
+        }
+
+        .stat-value {
+            color: #00ff88;
+            font-weight: bold;
+        }
+
+        .stat-value.critical {
+            color: #ff4444;
+        }
+
+        .stat-value.warning {
+            color: #ffaa00;
+        }
+
+        /* 主布局 */
+        .main-container {
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+            height: calc(100vh - 40px);
+            gap: 1px;
+            background: #333;
+        }
+
+        /* 左侧过滤面板 */
+        .filter-panel {
+            background: #0f0f0f;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .filter-section {
+            margin-bottom: 24px;
+            border-bottom: 1px solid #222;
+            padding-bottom: 16px;
+        }
+
+        .filter-title {
+            color: #00ff88;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .filter-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            cursor: pointer;
+            transition: background 0.1s;
+            font-size: 11px;
+            border-left: 3px solid transparent;
+        }
+
+        .filter-item:hover {
+            background: #1a1a1a;
+            border-left-color: #333;
+        }
+
+        .filter-item.active {
+            background: #1a1a1a;
+            border-left-color: #00ff88;
+            color: #00ff88;
+        }
+
+        .filter-count {
+            background: #333;
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 2px;
+            font-size: 10px;
+        }
+
+        .filter-count.critical {
+            background: #ff4444;
+        }
+
+        .filter-count.warning {
+            background: #ffaa00;
+            color: #000;
+        }
+
+        /* 中央消息列表 */
+        .message-list {
+            background: #0a0a0a;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+
+        .list-title {
+            color: #00ff88;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .list-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            padding: 4px 8px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #888;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.1s;
+            text-transform: uppercase;
+        }
+
+        .control-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .control-btn.active {
+            background: #00ff88;
+            color: #000;
+            border-color: #00ff88;
+        }
+
+        /* 消息项 */
+        .message-item {
+            background: #111;
+            border: 1px solid #333;
+            margin-bottom: 8px;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all 0.1s;
+            border-left: 4px solid #333;
+        }
+
+        .message-item:hover {
+            background: #1a1a1a;
+            border-color: #555;
+        }
+
+        .message-item.selected {
+            background: #1a1a1a;
+            border-left-color: #00ff88;
+            border-color: #00ff88;
+        }
+
+        .message-item.unread {
+            border-left-color: #ffaa00;
+        }
+
+        .message-item.critical {
+            border-left-color: #ff4444;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .message-sender {
+            color: #00ff88;
+            font-weight: bold;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .message-time {
+            color: #666;
+            font-size: 10px;
+        }
+
+        .message-priority {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 2px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .priority-critical {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        .priority-high {
+            background: #ffaa00;
+            color: #000;
+        }
+
+        .priority-normal {
+            background: #333;
+            color: #fff;
+        }
+
+        .message-subject {
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .message-preview {
+            color: #888;
+            font-size: 11px;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .message-tags {
+            display: flex;
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .message-tag {
+            background: #1a1a1a;
+            color: #888;
+            padding: 2px 6px;
+            font-size: 9px;
+            border-radius: 2px;
+            text-transform: uppercase;
+        }
+
+        .tag-price {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        .tag-scout {
+            background: #00ff88;
+            color: #000;
+        }
+
+        .tag-market {
+            background: #ffaa00;
+            color: #000;
+        }
+
+        .tag-system {
+            background: #3b82f6;
+            color: #fff;
+        }
+
+        /* 右侧消息详情 */
+        .message-detail {
+            background: #0f0f0f;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-header {
+            border-bottom: 1px solid #333;
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+        }
+
+        .detail-subject {
+            color: #00ff88;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .detail-meta {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 8px 16px;
+            font-size: 11px;
+            color: #888;
+        }
+
+        .meta-label {
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .meta-value {
+            color: #fff;
+        }
+
+        .detail-content {
+            flex: 1;
+            color: #ccc;
+            line-height: 1.6;
+            font-size: 12px;
+        }
+
+        .detail-content h3 {
+            color: #00ff88;
+            margin: 16px 0 8px 0;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+
+        .detail-content ul {
+            margin-left: 16px;
+            margin-bottom: 12px;
+        }
+
+        .detail-content li {
+            margin-bottom: 4px;
+        }
+
+        .price-highlight {
+            color: #ff4444;
+            font-weight: bold;
+            background: rgba(255, 68, 68, 0.1);
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+
+        .action-highlight {
+            color: #00ff88;
+            font-weight: bold;
+            background: rgba(0, 255, 136, 0.1);
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+
+        /* 操作按钮 */
+        .detail-actions {
+            border-top: 1px solid #333;
+            padding-top: 16px;
+            margin-top: 16px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 8px 16px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #fff;
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Consolas', monospace;
+        }
+
+        .action-btn.primary {
+            background: #00ff88;
+            color: #000;
+            border-color: #00ff88;
+        }
+
+        .action-btn:hover {
+            background: #333;
+        }
+
+        .action-btn.primary:hover {
+            background: #00cc6a;
+        }
+
+        /* 统计面板 */
+        .stats-panel {
+            background: #111;
+            border: 1px solid #333;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            font-size: 10px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 8px;
+            background: #1a1a1a;
+        }
+
+        .stat-number {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00ff88;
+            margin-bottom: 4px;
+        }
+
+        .stat-number.critical {
+            color: #ff4444;
+        }
+
+        .stat-number.warning {
+            color: #ffaa00;
+        }
+
+        .stat-label {
+            color: #888;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <!-- 终端头部 -->
+    <div class="terminal-header">
+        <div class="terminal-title">INBOX TERMINAL - MESSAGE CENTER</div>
+        <div class="terminal-stats">
+            <div class="stat-item">TOTAL: <span class="stat-value">47</span></div>
+            <div class="stat-item">UNREAD: <span class="stat-value warning">12</span></div>
+            <div class="stat-item">CRITICAL: <span class="stat-value critical">3</span></div>
+            <div class="stat-item">LAST_SYNC: <span class="stat-value">14:23:45</span></div>
+        </div>
+    </div>
+
+    <!-- 主容器 -->
+    <div class="main-container">
+        <!-- 左侧过滤面板 -->
+        <div class="filter-panel">
+            <div class="filter-section">
+                <div class="filter-title">Message Types</div>
+                <div class="filter-item active">
+                    <span>ALL_MESSAGES</span>
+                    <span class="filter-count">47</span>
+                </div>
+                <div class="filter-item">
+                    <span>UNREAD</span>
+                    <span class="filter-count warning">12</span>
+                </div>
+                <div class="filter-item">
+                    <span>CRITICAL</span>
+                    <span class="filter-count critical">3</span>
+                </div>
+                <div class="filter-item">
+                    <span>PRICE_ALERTS</span>
+                    <span class="filter-count critical">8</span>
+                </div>
+                <div class="filter-item">
+                    <span>SCOUT_REPORTS</span>
+                    <span class="filter-count">15</span>
+                </div>
+                <div class="filter-item">
+                    <span>MARKET_INTEL</span>
+                    <span class="filter-count">12</span>
+                </div>
+                <div class="filter-item">
+                    <span>SYSTEM_STATUS</span>
+                    <span class="filter-count">6</span>
+                </div>
+                <div class="filter-item">
+                    <span>PORTFOLIO_UPDATES</span>
+                    <span class="filter-count">4</span>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">Time Filters</div>
+                <div class="filter-item">
+                    <span>TODAY</span>
+                    <span class="filter-count">12</span>
+                </div>
+                <div class="filter-item">
+                    <span>THIS_WEEK</span>
+                    <span class="filter-count">31</span>
+                </div>
+                <div class="filter-item">
+                    <span>THIS_MONTH</span>
+                    <span class="filter-count">89</span>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">Quick Stats</div>
+                <div class="stats-panel">
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-number critical">3</div>
+                            <div class="stat-label">Critical</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number warning">5</div>
+                            <div class="stat-label">Urgent</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">12</div>
+                            <div class="stat-label">Unread</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">2.3m</div>
+                            <div class="stat-label">Avg Response</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中央消息列表 -->
+        <div class="message-list">
+            <div class="list-header">
+                <div class="list-title">Message Queue - All Types</div>
+                <div class="list-controls">
+                    <button class="control-btn active">ALL</button>
+                    <button class="control-btn">UNREAD</button>
+                    <button class="control-btn">PRIORITY</button>
+                    <button class="control-btn">MARK_READ</button>
+                </div>
+            </div>
+
+            <!-- 消息项列表 -->
+            <div class="message-item critical unread selected">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">PRICE_MONITOR_AI</span>
+                        <span class="message-priority priority-critical">CRITICAL</span>
+                    </div>
+                    <div class="message-time">14:23:15</div>
+                </div>
+                <div class="message-subject">PRICE_CRASH_DETECTED: HATO, Jorrel -13.3%</div>
+                <div class="message-preview">
+                    Ajax defender Jorrel Hato has experienced significant price decline. Current: $39,000 (was $45,000). 
+                    Market sentiment analysis suggests oversold condition. Immediate evaluation recommended...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag tag-price">PRICE_ALERT</span>
+                    <span class="message-tag">EREDIVISIE</span>
+                    <span class="message-tag">U23</span>
+                </div>
+            </div>
+
+            <div class="message-item unread">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">SCOUT_NETWORK_ALPHA</span>
+                        <span class="message-priority priority-high">HIGH</span>
+                    </div>
+                    <div class="message-time">12:45:33</div>
+                </div>
+                <div class="message-subject">TALENT_DISCOVERY: 5 New Prospects Identified</div>
+                <div class="message-preview">
+                    Weekly scouting algorithm has identified 5 high-potential players meeting investment criteria. 
+                    Top prospect: Angel Gomes (Lille, 23, CAM) - Current valuation significantly below model prediction...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag tag-scout">SCOUT_REPORT</span>
+                    <span class="message-tag">LIGUE_1</span>
+                    <span class="message-tag">VALUE_PLAY</span>
+                </div>
+            </div>
+
+            <div class="message-item">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">PORTFOLIO_MANAGER</span>
+                        <span class="message-priority priority-normal">NORMAL</span>
+                    </div>
+                    <div class="message-time">11:30:22</div>
+                </div>
+                <div class="message-subject">DAILY_PORTFOLIO_REPORT: +1.67% Performance</div>
+                <div class="message-preview">
+                    Daily portfolio analysis complete. Total value: $756,231.45 (+$12,431.67). 
+                    Top performer: Haaland +8.2%. Underperformer: Neymar -3.2%. Risk metrics within acceptable range...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag">PORTFOLIO</span>
+                    <span class="message-tag">DAILY_REPORT</span>
+                </div>
+            </div>
+
+            <div class="message-item critical unread">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">RISK_MANAGEMENT_AI</span>
+                        <span class="message-priority priority-critical">CRITICAL</span>
+                    </div>
+                    <div class="message-time">09:15:44</div>
+                </div>
+                <div class="message-subject">CONCENTRATION_RISK_WARNING: 67% in Top 5 Holdings</div>
+                <div class="message-preview">
+                    Portfolio concentration risk exceeding recommended thresholds. Top 5 positions represent 67% of total value. 
+                    Suggest diversification across additional leagues and player segments to reduce correlation risk...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag">RISK_ALERT</span>
+                    <span class="message-tag">CONCENTRATION</span>
+                </div>
+            </div>
+
+            <div class="message-item">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">MARKET_INTELLIGENCE</span>
+                        <span class="message-priority priority-high">HIGH</span>
+                    </div>
+                    <div class="message-time">08:45:12</div>
+                </div>
+                <div class="message-subject">TRANSFER_WINDOW_ANALYSIS: Eredivisie Activity +23%</div>
+                <div class="message-preview">
+                    Transfer market activity in Eredivisie showing significant increase. 
+                    Key movements detected: PSV targeting Ajax players, Feyenoord defensive reinforcement. 
+                    Portfolio exposure analysis attached...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag tag-market">MARKET_INTEL</span>
+                    <span class="message-tag">EREDIVISIE</span>
+                    <span class="message-tag">TRANSFER</span>
+                </div>
+            </div>
+
+            <div class="message-item unread">
+                <div class="message-header">
+                    <div>
+                        <span class="message-sender">SYSTEM_MONITOR</span>
+                        <span class="message-priority priority-normal">NORMAL</span>
+                    </div>
+                    <div class="message-time">07:00:00</div>
+                </div>
+                <div class="message-subject">API_STATUS_REPORT: 333/500 Requests Remaining</div>
+                <div class="message-preview">
+                    Daily API quota usage report. Current consumption: 67% (333/500 requests remaining). 
+                    Peak usage occurred during market open (09:00-11:00). Optimization suggestions available...
+                </div>
+                <div class="message-tags">
+                    <span class="message-tag tag-system">SYSTEM</span>
+                    <span class="message-tag">API_QUOTA</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧消息详情 -->
+        <div class="message-detail">
+            <div class="detail-header">
+                <div class="detail-subject">PRICE_CRASH_DETECTED: HATO, Jorrel -13.3%</div>
+                <div class="detail-meta">
+                    <span class="meta-label">FROM:</span>
+                    <span class="meta-value">PRICE_MONITOR_AI</span>
+                    <span class="meta-label">TIMESTAMP:</span>
+                    <span class="meta-value">2025-08-08 14:23:15 UTC</span>
+                    <span class="meta-label">PRIORITY:</span>
+                    <span class="meta-value">CRITICAL</span>
+                    <span class="meta-label">CATEGORY:</span>
+                    <span class="meta-value">PRICE_ALERT</span>
+                </div>
+            </div>
+
+            <div class="detail-content">
+                <h3>Executive Summary</h3>
+                <p>Ajax defender <strong>Jorrel Hato</strong> has experienced a significant price decline of <span class="price-highlight">-13.3%</span> in the last 24 hours. Current market price: <span class="price-highlight">$39,000</span> (previously $45,000).</p>
+
+                <h3>Market Analysis</h3>
+                <ul>
+                    <li><strong>Price Movement:</strong> $45,000 → $39,000 (-$6,000)</li>
+                    <li><strong>Volume:</strong> Above average (+234% from 30-day mean)</li>
+                    <li><strong>Market Sentiment:</strong> Oversold condition detected</li>
+                    <li><strong>Technical Indicators:</strong> RSI: 23.4 (oversold threshold: <30)</li>
+                </ul>
+
+                <h3>Fundamental Assessment</h3>
+                <ul>
+                    <li><strong>Player Status:</strong> No change in first-team position</li>
+                    <li><strong>Injury Report:</strong> Clean bill of health</li>
+                    <li><strong>Recent Performance:</strong> +8.2 SO5 points vs PSV</li>
+                    <li><strong>Contract Status:</strong> Secure until 2028</li>
+                </ul>
+
+                <h3>AI Recommendation</h3>
+                <p><span class="action-highlight">STRONG BUY</span> - Current price represents significant undervaluation. Fair value model suggests target price of <strong>$52,000</strong>, indicating potential upside of <span class="action-highlight">+33.3%</span>.</p>
+
+                <h3>Risk Assessment</h3>
+                <ul>
+                    <li><strong>Downside Risk:</strong> Limited (strong fundamentals)</li>
+                    <li><strong>Transfer Risk:</strong> Low (18 months into 4-year contract)</li>
+                    <li><strong>Liquidity:</strong> High (active trading volume)</li>
+                    <li><strong>Correlation:</strong> Low with existing portfolio</li>
+                </ul>
+
+                <h3>Recommended Actions</h3>
+                <ol>
+                    <li>Execute immediate buy order at current market price</li>
+                    <li>Set position size: 3-5% of total portfolio</li>
+                    <li>Place stop-loss at $35,000 (-10% from entry)</li>
+                    <li>Target price: $52,000 (+33% potential return)</li>
+                </ol>
+            </div>
+
+            <div class="detail-actions">
+                <button class="action-btn primary">Execute Buy Order</button>
+                <button class="action-btn">View Full Analysis</button>
+                <button class="action-btn">Set Price Alert</button>
+                <button class="action-btn">Archive</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 消息交互
+        document.querySelectorAll('.message-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.message-item').forEach(i => i.classList.remove('selected'));
+                item.classList.add('selected');
+                
+                // 标记为已读
+                item.classList.remove('unread');
+            });
+        });
+
+        // 过滤器交互
+        document.querySelectorAll('.filter-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.filter-item').forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+            });
+        });
+
+        // 控制按钮交互
+        document.querySelectorAll('.control-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.textContent !== 'MARK_READ') {
+                    document.querySelectorAll('.control-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                }
+            });
+        });
+
+        // 操作按钮交互
+        document.querySelectorAll('.action-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                btn.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    btn.style.transform = 'scale(1)';
+                }, 100);
+            });
+        });
+    </script>
+</body>
+</html>

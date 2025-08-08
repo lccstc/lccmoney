@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorare Analytics Terminal - Professional Trading Platform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            overflow: hidden;
+            font-size: 13px;
+        }
+
+        /* 顶部终端栏 */
+        .terminal-header {
+            height: 40px;
+            background: linear-gradient(180deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-bottom: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 12px;
+        }
+
+        .terminal-title {
+            color: #00ff88;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .terminal-stats {
+            display: flex;
+            gap: 24px;
+            font-family: 'Consolas', monospace;
+        }
+
+        .stat-block {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #888;
+        }
+
+        .stat-value {
+            color: #00ff88;
+            font-weight: bold;
+        }
+
+        .stat-value.negative {
+            color: #ff4444;
+        }
+
+        .stat-value.warning {
+            color: #ffaa00;
+        }
+
+        /* 主工作区 */
+        .workspace {
+            display: flex;
+            height: calc(100vh - 40px);
+        }
+
+        /* 左侧终端导航 */
+        .terminal-nav {
+            width: 240px;
+            background: #0f0f0f;
+            border-right: 1px solid #333;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+        }
+
+        .nav-group {
+            border-bottom: 1px solid #222;
+        }
+
+        .nav-group-header {
+            padding: 12px 16px 8px 16px;
+            color: #666;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #1a1a1a;
+        }
+
+        .nav-item {
+            padding: 8px 16px;
+            cursor: pointer;
+            transition: background 0.1s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: #1a1a1a;
+            border-left-color: #333;
+        }
+
+        .nav-item.active {
+            background: #1a1a1a;
+            border-left-color: #00ff88;
+            color: #00ff88;
+        }
+
+        .nav-indicator {
+            font-size: 10px;
+            padding: 2px 4px;
+            border-radius: 2px;
+            background: #333;
+        }
+
+        .nav-indicator.alert {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        /* 主数据面板 */
+        .data-panels {
+            flex: 1;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 数据表格区域 */
+        .data-grid {
+            flex: 1;
+            padding: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+
+        .panel-title {
+            color: #00ff88;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .panel-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            padding: 4px 8px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #888;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+
+        .control-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .control-btn.active {
+            background: #00ff88;
+            color: #000;
+            border-color: #00ff88;
+        }
+
+        /* 专业数据表格 */
+        .data-table {
+            background: #111;
+            border: 1px solid #333;
+            flex: 1;
+            overflow: auto;
+        }
+
+        .table-header {
+            background: #1a1a1a;
+            border-bottom: 1px solid #333;
+            display: grid;
+            grid-template-columns: 180px 80px 100px 80px 80px 100px 80px 120px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #888;
+        }
+
+        .table-cell {
+            padding: 8px 12px;
+            border-right: 1px solid #222;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .table-row {
+            display: grid;
+            grid-template-columns: 180px 80px 100px 80px 80px 100px 80px 120px;
+            border-bottom: 1px solid #1a1a1a;
+            font-size: 12px;
+            transition: background 0.1s;
+        }
+
+        .table-row:hover {
+            background: #1a1a1a;
+        }
+
+        .table-row.selected {
+            background: rgba(0, 255, 136, 0.1);
+            border-left: 3px solid #00ff88;
+        }
+
+        .player-name {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .price-positive {
+            color: #00ff88;
+        }
+
+        .price-negative {
+            color: #ff4444;
+        }
+
+        .price-neutral {
+            color: #888;
+        }
+
+        .rating-excellent {
+            color: #00ff88;
+        }
+
+        .rating-good {
+            color: #ffaa00;
+        }
+
+        .rating-poor {
+            color: #ff4444;
+        }
+
+        /* 右侧数据终端 */
+        .data-terminal {
+            width: 320px;
+            background: #0f0f0f;
+            border-left: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-section {
+            border-bottom: 1px solid #222;
+            padding: 16px;
+        }
+
+        .section-title {
+            color: #00ff88;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 11px;
+        }
+
+        .metric-label {
+            color: #888;
+        }
+
+        .metric-value {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .market-data {
+            font-family: 'Consolas', monospace;
+            font-size: 11px;
+        }
+
+        .market-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid #1a1a1a;
+        }
+
+        .market-symbol {
+            color: #fff;
+        }
+
+        .market-price {
+            color: #00ff88;
+        }
+
+        .market-change {
+            font-size: 10px;
+        }
+
+        .alert-terminal {
+            background: #1a0000;
+            border-left: 3px solid #ff4444;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            font-size: 11px;
+        }
+
+        .alert-critical {
+            color: #ff4444;
+        }
+
+        .alert-warning {
+            color: #ffaa00;
+        }
+
+        /* 底部状态栏 */
+        .status-bar {
+            height: 24px;
+            background: #1a1a1a;
+            border-top: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .status-left {
+            display: flex;
+            gap: 16px;
+        }
+
+        .status-right {
+            display: flex;
+            gap: 16px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #00ff88;
+        }
+
+        .status-dot.warning {
+            background: #ffaa00;
+        }
+
+        .status-dot.error {
+            background: #ff4444;
+        }
+
+        /* 专业图表区域 */
+        .chart-container {
+            height: 200px;
+            background: #111;
+            border: 1px solid #333;
+            margin-bottom: 16px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chart-placeholder {
+            color: #333;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 终端顶部栏 -->
+    <div class="terminal-header">
+        <div class="terminal-title">SORARE ANALYTICS TERMINAL v2.1.0</div>
+        <div class="terminal-stats">
+            <div class="stat-block">
+                <span>PORTFOLIO:</span>
+                <span class="stat-value">$756,231.45</span>
+            </div>
+            <div class="stat-block">
+                <span>P&L:</span>
+                <span class="stat-value">+$12,431.67</span>
+            </div>
+            <div class="stat-block">
+                <span>ROI:</span>
+                <span class="stat-value">+1.67%</span>
+            </div>
+            <div class="stat-block">
+                <span>SESSION:</span>
+                <span class="stat-value">08:34:12</span>
+            </div>
+            <div class="stat-block">
+                <span>ALERTS:</span>
+                <span class="stat-value warning">5</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主工作区 -->
+    <div class="workspace">
+        <!-- 左侧导航 -->
+        <div class="terminal-nav">
+            <div class="nav-group">
+                <div class="nav-group-header">SYSTEM</div>
+                <div class="nav-item">
+                    <span>INBOX</span>
+                    <span class="nav-indicator alert">5</span>
+                </div>
+                <div class="nav-item active">
+                    <span>DASHBOARD</span>
+                    <span class="nav-indicator">█</span>
+                </div>
+            </div>
+            
+            <div class="nav-group">
+                <div class="nav-group-header">PORTFOLIO</div>
+                <div class="nav-item">
+                    <span>HOLDINGS</span>
+                    <span class="nav-indicator">23</span>
+                </div>
+                <div class="nav-item">
+                    <span>PERFORMANCE</span>
+                    <span class="nav-indicator">+1.67%</span>
+                </div>
+                <div class="nav-item">
+                    <span>RISK_ANALYSIS</span>
+                    <span class="nav-indicator">MED</span>
+                </div>
+                <div class="nav-item">
+                    <span>TRADE_HISTORY</span>
+                    <span class="nav-indicator">147</span>
+                </div>
+            </div>
+
+            <div class="nav-group">
+                <div class="nav-group-header">MARKET_DATA</div>
+                <div class="nav-item">
+                    <span>PLAYER_SCANNER</span>
+                    <span class="nav-indicator">∞</span>
+                </div>
+                <div class="nav-item">
+                    <span>MARKET_DEPTH</span>
+                    <span class="nav-indicator">L2</span>
+                </div>
+                <div class="nav-item">
+                    <span>PRICE_ALERTS</span>
+                    <span class="nav-indicator alert">3</span>
+                </div>
+                <div class="nav-item">
+                    <span>ARBITRAGE</span>
+                    <span class="nav-indicator">7</span>
+                </div>
+            </div>
+
+            <div class="nav-group">
+                <div class="nav-group-header">ANALYTICS</div>
+                <div class="nav-item">
+                    <span>SCOUTING_AI</span>
+                    <span class="nav-indicator">AI</span>
+                </div>
+                <div class="nav-item">
+                    <span>BACKTEST</span>
+                    <span class="nav-indicator">BT</span>
+                </div>
+                <div class="nav-item">
+                    <span>STRATEGY</span>
+                    <span class="nav-indicator">67%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主数据面板 -->
+        <div class="data-panels">
+            <div class="data-grid">
+                <div class="panel-header">
+                    <div class="panel-title">MARKET OVERVIEW - REAL TIME</div>
+                    <div class="panel-controls">
+                        <button class="control-btn active">ALL</button>
+                        <button class="control-btn">EPL</button>
+                        <button class="control-btn">LALIGA</button>
+                        <button class="control-btn">BUNDESLIGA</button>
+                        <button class="control-btn">EREDIVISIE</button>
+                    </div>
+                </div>
+
+                <!-- 专业图表区域 -->
+                <div class="chart-container">
+                    <div class="chart-placeholder">REAL-TIME PRICE CHART MODULE</div>
+                </div>
+
+                <!-- 数据表格 -->
+                <div class="data-table">
+                    <div class="table-header">
+                        <div class="table-cell">PLAYER</div>
+                        <div class="table-cell">AGE</div>
+                        <div class="table-cell">CURRENT_PRICE</div>
+                        <div class="table-cell">24H_CHG</div>
+                        <div class="table-cell">VOLUME</div>
+                        <div class="table-cell">MARKET_CAP</div>
+                        <div class="table-cell">RATING</div>
+                        <div class="table-cell">ACTION</div>
+                    </div>
+
+                    <div class="table-row selected">
+                        <div class="table-cell player-name">HATO, Jorrel</div>
+                        <div class="table-cell">18</div>
+                        <div class="table-cell price-negative">$39,000</div>
+                        <div class="table-cell price-negative">-13.3%</div>
+                        <div class="table-cell">$2.3M</div>
+                        <div class="table-cell">$156M</div>
+                        <div class="table-cell rating-excellent">94.5</div>
+                        <div class="table-cell">BUY</div>
+                    </div>
+
+                    <div class="table-row">
+                        <div class="table-cell player-name">HAALAND, Erling</div>
+                        <div class="table-cell">24</div>
+                        <div class="table-cell price-positive">$356,000</div>
+                        <div class="table-cell price-positive">+8.2%</div>
+                        <div class="table-cell">$12.7M</div>
+                        <div class="table-cell">$890M</div>
+                        <div class="table-cell rating-excellent">96.8</div>
+                        <div class="table-cell">HOLD</div>
+                    </div>
+
+                    <div class="table-row">
+                        <div class="table-cell player-name">MESSI, Lionel</div>
+                        <div class="table-cell">37</div>
+                        <div class="table-cell price-positive">$289,500</div>
+                        <div class="table-cell price-positive">+6.1%</div>
+                        <div class="table-cell">$8.9M</div>
+                        <div class="table-cell">$1.2B</div>
+                        <div class="table-cell rating-excellent">95.2</div>
+                        <div class="table-cell">HOLD</div>
+                    </div>
+
+                    <div class="table-row">
+                        <div class="table-cell player-name">NEYMAR, Jr.</div>
+                        <div class="table-cell">32</div>
+                        <div class="table-cell price-negative">$198,750</div>
+                        <div class="table-cell price-negative">-3.2%</div>
+                        <div class="table-cell">$5.4M</div>
+                        <div class="table-cell">$678M</div>
+                        <div class="table-cell rating-poor">78.9</div>
+                        <div class="table-cell">SELL</div>
+                    </div>
+
+                    <div class="table-row">
+                        <div class="table-cell player-name">VAN_DIJK, Virgil</div>
+                        <div class="table-cell">33</div>
+                        <div class="table-cell price-positive">$156,200</div>
+                        <div class="table-cell price-positive">+3.9%</div>
+                        <div class="table-cell">$4.1M</div>
+                        <div class="table-cell">$445M</div>
+                        <div class="table-cell rating-excellent">91.3</div>
+                        <div class="table-cell">HOLD</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="status-bar">
+                <div class="status-left">
+                    <div class="status-indicator">
+                        <div class="status-dot"></div>
+                        <span>API_CONNECTED</span>
+                    </div>
+                    <div class="status-indicator">
+                        <div class="status-dot"></div>
+                        <span>REAL_TIME_DATA</span>
+                    </div>
+                    <div class="status-indicator">
+                        <div class="status-dot warning"></div>
+                        <span>5_ALERTS</span>
+                    </div>
+                </div>
+                <div class="status-right">
+                    <span>LATENCY: 12ms</span>
+                    <span>UPDATES: 500/min</span>
+                    <span>2025-08-08 20:34:12 UTC</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧数据终端 -->
+        <div class="data-terminal">
+            <div class="terminal-section">
+                <div class="section-title">PORTFOLIO_METRICS</div>
+                <div class="metric-row">
+                    <span class="metric-label">TOTAL_ASSETS:</span>
+                    <span class="metric-value">$756,231.45</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">AVAILABLE_CASH:</span>
+                    <span class="metric-value">$43,768.55</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">POSITIONS:</span>
+                    <span class="metric-value">23</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">DAY_PNL:</span>
+                    <span class="metric-value price-positive">+$12,431.67</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">MTD_RETURN:</span>
+                    <span class="metric-value price-positive">+9.78%</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">SHARPE_RATIO:</span>
+                    <span class="metric-value">1.67</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">MAX_DRAWDOWN:</span>
+                    <span class="metric-value price-negative">-8.2%</span>
+                </div>
+            </div>
+
+            <div class="terminal-section">
+                <div class="section-title">TOP_MOVERS</div>
+                <div class="market-data">
+                    <div class="market-item">
+                        <span class="market-symbol">HAALAND_RM</span>
+                        <span class="market-price">$356.0K</span>
+                        <span class="market-change price-positive">+8.2%</span>
+                    </div>
+                    <div class="market-item">
+                        <span class="market-symbol">MESSI_RM</span>
+                        <span class="market-price">$289.5K</span>
+                        <span class="market-change price-positive">+6.1%</span>
+                    </div>
+                    <div class="market-item">
+                        <span class="market-symbol">SALAH_SO5</span>
+                        <span class="market-price">$198.2K</span>
+                        <span class="market-change price-positive">+4.8%</span>
+                    </div>
+                    <div class="market-item">
+                        <span class="market-symbol">VVD_RM</span>
+                        <span class="market-price">$156.2K</span>
+                        <span class="market-change price-positive">+3.9%</span>
+                    </div>
+                    <div class="market-item">
+                        <span class="market-symbol">NEYMAR_RM</span>
+                        <span class="market-price">$198.7K</span>
+                        <span class="market-change price-negative">-3.2%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="terminal-section">
+                <div class="section-title">SYSTEM_ALERTS</div>
+                <div class="alert-terminal">
+                    <div class="alert-critical">CRITICAL: HATO price drop -13.3%</div>
+                    <div style="font-size: 10px; color: #666;">Evaluate immediate buy opportunity</div>
+                </div>
+                <div class="alert-terminal">
+                    <div class="alert-warning">WARNING: NEYMAR injury report</div>
+                    <div style="font-size: 10px; color: #666;">Expected absence: 7 days</div>
+                </div>
+                <div class="alert-terminal">
+                    <div class="alert-warning">INFO: API quota 67% used</div>
+                    <div style="font-size: 10px; color: #666;">333/500 requests remaining</div>
+                </div>
+            </div>
+
+            <div class="terminal-section">
+                <div class="section-title">RISK_MONITORING</div>
+                <div class="metric-row">
+                    <span class="metric-label">CONCENTRATION:</span>
+                    <span class="metric-value price-warning">MEDIUM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">LIQUIDITY:</span>
+                    <span class="metric-value price-positive">HIGH</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">VOLATILITY:</span>
+                    <span class="metric-value price-warning">12.4%</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">VAR_95%:</span>
+                    <span class="metric-value price-negative">-$23,156</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 专业终端交互
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+            });
+        });
+
+        document.querySelectorAll('.control-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.control-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        // 表格行选择
+        document.querySelectorAll('.table-row').forEach(row => {
+            row.addEventListener('click', () => {
+                document.querySelectorAll('.table-row').forEach(r => r.classList.remove('selected'));
+                row.classList.add('selected');
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Sorare API 配置
+SORARE_API_KEY=f5075fa5945182a1571e6b1e638b0369af39ec5ffccdf15a35a2fff334130820cfa6c0bdb48b76a8fc40386eabae21582b5a86a59f262c45788358cde6dsr128
+SORARE_EMAIL=your_email@example.com
+SORARE_PASSWORD=your_password_here
+SORARE_BASE_URL=https://api.sorare.com/graphql
+
+# 数据模式配置 (REAL/MOCK/OFFLINE/HYBRID)
+DEFAULT_DATA_MODE=REAL
+
+# 数据库配置
+DATABASE_URL=sqlite:///data/sorare.db
+
+# Redis缓存配置 (可选)
+REDIS_URL=redis://localhost:6379/0
+
+# Ollama AI 配置
+OLLAMA_API_URL=http://hyt66.com:11911/api
+OLLAMA_MODEL=qwen3:14b
+OLLAMA_TIMEOUT=60
+OLLAMA_TEMPERATURE=0.7
+OLLAMA_MAX_TOKENS=1000
+
+# 系统配置
+LOG_LEVEL=INFO
+API_TIMEOUT=30
+MAX_REQUESTS_PER_MINUTE=500
+
+# 安全配置
+JWT_SECRET=your_jwt_secret_here
+ENCRYPTION_KEY=your_encryption_key_here

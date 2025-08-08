@@ -1,0 +1,130 @@
+/**
+ * 终端设计系统 - 核心样式定义
+ * 设计切片验证: 色彩对比度和可读性测试
+ */
+
+@tailwind base;
+@tailwind components; 
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* 背景色系 - 专业黑色调 */
+    --terminal-black: #0a0a0a;      /* 主背景 */
+    --terminal-dark: #0f0f0f;       /* 面板背景 */
+    --terminal-panel: #111111;       /* 卡片背景 */
+    --terminal-elevated: #1a1a1a;    /* 悬浮背景 */
+
+    /* 边框色系 */
+    --border-primary: #333333;       /* 主边框 */
+    --border-secondary: #222222;     /* 次级边框 */
+    --border-accent: #00ff88;        /* 强调边框 */
+
+    /* 文字色系 - 确保4.5:1对比度 */
+    --text-primary: #e0e0e0;         /* 主文字 */
+    --text-secondary: #888888;       /* 次级文字 */
+    --text-muted: #666666;           /* 弱化文字 */
+    --text-accent: #00ff88;          /* 强调文字 */
+
+    /* 状态色系 */
+    --success: #00ff88;              /* 成功/上涨 */
+    --danger: #ff4444;               /* 危险/下跌 */  
+    --warning: #ffaa00;              /* 警告 */
+    --info: #3b82f6;                 /* 信息 */
+
+    /* 数据色系 */
+    --price-positive: #00ff88;       /* 价格上涨 */
+    --price-negative: #ff4444;       /* 价格下跌 */
+    --price-neutral: #888888;        /* 价格平盘 */
+  }
+}
+
+@layer components {
+  /* 终端布局基础 */
+  .terminal-base {
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    background-color: var(--terminal-black);
+    color: var(--text-primary);
+    font-feature-settings: "tnum" 1; /* 表格数字等宽 */
+  }
+
+  /* 信息密度测试辅助类 */
+  .density-test-high {
+    line-height: 1.2; /* 紧密行距 */
+    font-size: 10px;
+  }
+  
+  .density-test-medium {
+    line-height: 1.4; /* 标准行距 */
+    font-size: 11px;
+  }
+  
+  .density-test-low {
+    line-height: 1.6; /* 宽松行距 */
+    font-size: 12px;
+  }
+
+  /* 响应式测试辅助 */
+  .responsive-test-mobile {
+    max-width: 375px;
+    margin: 0 auto;
+    border: 2px solid var(--warning);
+  }
+  
+  .responsive-test-tablet {
+    max-width: 768px;
+    margin: 0 auto;
+    border: 2px solid var(--info);
+  }
+  
+  .responsive-test-desktop {
+    min-width: 1024px;
+    border: 2px solid var(--success);
+  }
+
+  /* 性能测试标记 */
+  .perf-test-marker {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: var(--warning);
+    color: var(--terminal-black);
+    padding: 2px 6px;
+    font-size: 8px;
+    font-weight: bold;
+    z-index: 9999;
+  }
+}
+
+/* 设计验证CSS变量 */
+@media (max-width: 768px) {
+  :root {
+    --layout-cols: 1;
+    --sidebar-width: 0px;
+    --content-padding: 12px;
+    --font-scale: 0.9;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  :root {
+    --layout-cols: 2;
+    --sidebar-width: 240px;
+    --content-padding: 16px;
+    --font-scale: 0.95;
+    
+    /* 平板端触摸友好设置 */
+    --touch-target-size: 48px;
+    --button-padding: 12px 16px;
+    --interactive-spacing: 8px;
+  }
+}
+
+@media (min-width: 1025px) {
+  :root {
+    --layout-cols: 3;
+    --sidebar-width: 280px;
+    --content-padding: 20px;
+    --font-scale: 1;
+  }
+}

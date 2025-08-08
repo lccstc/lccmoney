@@ -1,0 +1,52 @@
+# Sorare Professional Terminal - Python Backend Dependencies
+
+# Core Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# HTTP Client & GraphQL
+httpx==0.25.2
+requests==2.31.0
+
+# Database Connections
+clickhouse-sqlalchemy==0.3.0
+sqlalchemy==2.0.23
+redis==5.0.1
+psycopg2-binary==2.9.9
+
+# Async Processing
+asyncio-mqtt==0.16.1
+celery==5.3.4
+
+# Data Processing
+pandas==2.1.4
+numpy==1.25.2
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# Validation & Utilities
+python-dateutil==2.8.2
+python-dotenv==1.0.0
+pytz==2023.3
+
+# Testing
+pytest==7.4.4
+pytest-asyncio==0.23.3
+pytest-cov==4.1.0
+pytest-mock==3.12.0
+
+# Development Tools
+black==23.11.0
+flake8==6.1.0
+mypy==1.7.1
+
+# Logging & Monitoring
+structlog==23.2.0
+prometheus-client==0.19.0
+
+# Vector Database (Optional for AI features)
+weaviate-client==3.25.3
+
+# Type Hints
+types-redis==4.6.0.10
+types-requests==2.31.0.10

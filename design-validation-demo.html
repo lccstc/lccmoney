@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorare Terminal - 设计切片验证Demo</title>
+    <style>
+        /* 终端设计系统 - 核心样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* 背景色系 */
+            --terminal-black: #0a0a0a;
+            --terminal-dark: #0f0f0f;
+            --terminal-panel: #111111;
+            --terminal-elevated: #1a1a1a;
+
+            /* 边框色系 */
+            --border-primary: #333333;
+            --border-secondary: #222222;
+            --border-accent: #00ff88;
+
+            /* 文字色系 */
+            --text-primary: #e0e0e0;
+            --text-secondary: #888888;
+            --text-muted: #666666;
+            --text-accent: #00ff88;
+
+            /* 状态色系 */
+            --success: #00ff88;
+            --danger: #ff4444;
+            --warning: #ffaa00;
+            --info: #3b82f6;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: var(--terminal-black);
+            color: var(--text-primary);
+            line-height: 1.4;
+            font-size: 11px;
+        }
+
+        /* 控制面板样式 */
+        .control-panel {
+            background: var(--warning);
+            color: var(--terminal-black);
+            padding: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 2px solid var(--border-accent);
+        }
+
+        .control-panel h2 {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 4px;
+        }
+
+        .control-btn {
+            padding: 4px 12px;
+            border: 1px solid var(--terminal-black);
+            background: transparent;
+            color: var(--terminal-black);
+            font-family: inherit;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: var(--terminal-black);
+            color: var(--warning);
+        }
+
+        .control-btn.active {
+            background: var(--terminal-black);
+            color: var(--warning);
+            box-shadow: inset 0 0 0 2px var(--terminal-black);
+        }
+
+        /* 终端布局样式 */
+        .terminal-layout {
+            display: grid;
+            grid-template-rows: 40px 1fr 24px;
+            height: 100vh;
+            background: var(--terminal-black);
+            transition: all 0.3s ease;
+        }
+
+        /* 响应式布局类 */
+        .layout-desktop {
+            grid-template-columns: 280px 1fr 320px;
+        }
+
+        .layout-tablet {
+            grid-template-columns: 240px 1fr;
+        }
+
+        .layout-mobile {
+            grid-template-columns: 1fr;
+        }
+
+        /* 终端头部 */
+        .terminal-header {
+            background: linear-gradient(180deg, var(--terminal-elevated) 0%, var(--terminal-dark) 100%);
+            border-bottom: 1px solid var(--border-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 12px;
+        }
+
+        .terminal-title {
+            color: var(--text-accent);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .terminal-stats {
+            display: flex;
+            gap: 24px;
+            color: var(--text-muted);
+        }
+
+        .terminal-stats .stat-value {
+            color: var(--text-accent);
+            font-weight: bold;
+        }
+
+        /* 主工作区 */
+        .main-workspace {
+            display: flex;
+            gap: 1px;
+            background: var(--border-primary);
+            overflow: hidden;
+        }
+
+        .left-panel, .right-panel {
+            background: var(--terminal-dark);
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .left-panel {
+            flex: 0 0 280px;
+        }
+
+        .right-panel {
+            flex: 0 0 320px;
+        }
+
+        .main-content {
+            flex: 1;
+            background: var(--terminal-black);
+            overflow-y: auto;
+            padding: 16px;
+            position: relative;
+        }
+
+        /* 平板布局调整 */
+        .layout-tablet .left-panel {
+            flex: 0 0 240px;
+        }
+
+        .layout-tablet .right-panel {
+            display: none;
+        }
+
+        /* 移动端布局调整 */
+        .layout-mobile .left-panel,
+        .layout-mobile .right-panel {
+            display: none;
+        }
+
+        /* 信息密度样式 */
+        .density-high {
+            font-size: 10px;
+            line-height: 1.2;
+        }
+
+        .density-medium {
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .density-low {
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        /* 数据表格样式 */
+        .data-table {
+            background: var(--terminal-panel);
+            border: 1px solid var(--border-primary);
+            margin-bottom: 20px;
+            border-radius: 2px;
+        }
+
+        .table-header {
+            background: var(--terminal-elevated);
+            border-bottom: 1px solid var(--border-primary);
+            padding: 12px 16px;
+            color: var(--text-accent);
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 12px;
+        }
+
+        .table-content {
+            overflow: auto;
+            max-height: 400px;
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: var(--terminal-elevated);
+            padding: 8px 12px;
+            text-align: left;
+            border-right: 1px solid var(--border-secondary);
+            color: var(--text-secondary);
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .data-table td {
+            padding: 6px 12px;
+            border-right: 1px solid var(--border-secondary);
+            border-bottom: 1px solid var(--border-secondary);
+            color: var(--text-primary);
+        }
+
+        .data-table tbody tr:hover {
+            background: var(--terminal-elevated);
+        }
+
+        .data-table .player-name {
+            color: var(--text-primary);
+            font-weight: bold;
+        }
+
+        .data-table .price-positive {
+            color: var(--success);
+        }
+
+        .data-table .price-negative {
+            color: var(--danger);
+        }
+
+        .data-table .rating-excellent {
+            color: var(--success);
+            font-weight: bold;
+        }
+
+        /* 指标卡片网格 */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .metric-card {
+            background: var(--terminal-panel);
+            border: 1px solid var(--border-primary);
+            padding: 16px;
+            border-radius: 2px;
+        }
+
+        .metric-label {
+            color: var(--text-secondary);
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .metric-change {
+            font-size: 11px;
+        }
+
+        .metric-change.positive {
+            color: var(--success);
+        }
+
+        .metric-change.negative {
+            color: var(--danger);
+        }
+
+        /* 侧边栏内容 */
+        .nav-section {
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border-secondary);
+            padding-bottom: 16px;
+        }
+
+        .nav-title {
+            color: var(--text-accent);
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .nav-item {
+            padding: 6px 8px;
+            margin-bottom: 2px;
+            cursor: pointer;
+            transition: background 0.1s;
+            border-left: 3px solid transparent;
+            color: var(--text-muted);
+        }
+
+        .nav-item:hover {
+            background: var(--terminal-elevated);
+            border-left-color: var(--text-accent);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: var(--terminal-elevated);
+            border-left-color: var(--text-accent);
+            color: var(--text-accent);
+        }
+
+        /* 底部状态栏 */
+        .terminal-status {
+            background: var(--terminal-elevated);
+            border-top: 1px solid var(--border-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .status-indicators {
+            display: flex;
+            gap: 16px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--success);
+        }
+
+        /* 性能测试指示器 */
+        .perf-indicator {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: var(--danger);
+            color: white;
+            padding: 8px 12px;
+            font-size: 10px;
+            font-weight: bold;
+            border-radius: 4px;
+            z-index: 999;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* 密度警告 */
+        .density-warning {
+            background: var(--warning);
+            color: var(--terminal-black);
+            padding: 8px;
+            margin: 8px 0;
+            font-size: 10px;
+            font-weight: bold;
+            border-left: 4px solid var(--danger);
+        }
+
+        /* 响应式媒体查询 */
+        @media (max-width: 768px) {
+            .control-group {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            
+            .terminal-stats {
+                display: none;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 控制面板 -->
+    <div class="control-panel">
+        <h2>🎨 设计切片验证控制台 - 实时预览</h2>
+        <div class="control-group">
+            <label>屏幕尺寸:</label>
+            <div class="control-buttons">
+                <button class="control-btn active" onclick="setLayout('desktop')">DESKTOP</button>
+                <button class="control-btn" onclick="setLayout('tablet')">TABLET</button>
+                <button class="control-btn" onclick="setLayout('mobile')">MOBILE</button>
+            </div>
+            
+            <label>信息密度:</label>
+            <div class="control-buttons">
+                <button class="control-btn" onclick="setDensity('high')">HIGH</button>
+                <button class="control-btn active" onclick="setDensity('medium')">MEDIUM</button>
+                <button class="control-btn" onclick="setDensity('low')">LOW</button>
+            </div>
+            
+            <label>
+                <input type="checkbox" id="showWarnings" onchange="toggleWarnings()" checked>
+                显示密度警告
+            </label>
+            
+            <label>
+                <input type="checkbox" id="showPerf" onchange="togglePerf()" checked>
+                性能指示器
+            </label>
+        </div>
+        <div style="font-size: 10px; margin-top: 8px; opacity: 0.8;">
+            💡 提示: 调整控制选项来测试不同的布局和密度设置。这是第1个切片任务的验证版本。
+        </div>
+    </div>
+
+    <!-- 性能指示器 -->
+    <div class="perf-indicator" id="perfIndicator">
+        PERF TEST: 渲染时间检测中...
+    </div>
+
+    <!-- 终端布局主体 -->
+    <div class="terminal-layout layout-desktop" id="terminalLayout">
+        <!-- 终端头部 -->
+        <div class="terminal-header">
+            <div class="terminal-title">SORARE ANALYTICS TERMINAL v2.1.0 - 设计切片验证</div>
+            <div class="terminal-stats">
+                <span>PORTFOLIO: <span class="stat-value">$756,231.45</span></span>
+                <span>P&L: <span class="stat-value">+$12,431.67</span></span>
+                <span>ROI: <span class="stat-value">+1.67%</span></span>
+                <span>ALERTS: <span class="stat-value">5</span></span>
+            </div>
+        </div>
+
+        <!-- 主工作区 -->
+        <div class="main-workspace">
+            <!-- 左侧导航面板 -->
+            <div class="left-panel">
+                <div class="density-warning" id="leftWarning" style="display: none;">
+                    ⚠️ 左侧面板信息密度检查
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">SYSTEM</div>
+                    <div class="nav-item active">DASHBOARD</div>
+                    <div class="nav-item">INBOX (5)</div>
+                    <div class="nav-item">ALERTS</div>
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">PORTFOLIO</div>
+                    <div class="nav-item">HOLDINGS (23)</div>
+                    <div class="nav-item">PERFORMANCE</div>
+                    <div class="nav-item">RISK ANALYSIS</div>
+                    <div class="nav-item">TRADE HISTORY</div>
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">MARKET DATA</div>
+                    <div class="nav-item">SCOUTING AI</div>
+                    <div class="nav-item">PLAYER SCANNER</div>
+                    <div class="nav-item">MARKET DEPTH</div>
+                    <div class="nav-item">PRICE ALERTS (3)</div>
+                </div>
+            </div>
+
+            <!-- 主内容区域 -->
+            <div class="main-content">
+                <div class="density-warning" id="mainWarning" style="display: none;">
+                    ⚠️ 主内容区域信息密度检查 - 当前显示约400+数据点
+                </div>
+
+                <h1 style="color: var(--text-accent); margin-bottom: 24px; font-size: 16px;">
+                    设计切片验证 - TERMINAL LAYOUT 第1个任务
+                </h1>
+
+                <!-- 指标卡片网格 -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">总投资组合价值</div>
+                        <div class="metric-value">$756,231.45</div>
+                        <div class="metric-change positive">+$12,431.67 (+1.67%)</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">持仓数量</div>
+                        <div class="metric-value">23</div>
+                        <div class="metric-change positive">+2 本周</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">今日损益</div>
+                        <div class="metric-value">+$3,245.67</div>
+                        <div class="metric-change positive">+0.43%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">活跃警报</div>
+                        <div class="metric-value">5</div>
+                        <div class="metric-change negative">+3 今日</div>
+                    </div>
+                </div>
+
+                <!-- 数据表格 -->
+                <div class="data-table">
+                    <div class="table-header">
+                        市场数据 - 实时更新 (测试1000行数据渲染)
+                    </div>
+                    <div class="table-content">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>PLAYER</th>
+                                    <th>AGE</th>
+                                    <th>CURRENT PRICE</th>
+                                    <th>24H CHANGE</th>
+                                    <th>VOLUME</th>
+                                    <th>MARKET CAP</th>
+                                    <th>AI RATING</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataTableBody">
+                                <!-- 数据将通过JavaScript动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧数据面板 -->
+            <div class="right-panel">
+                <div class="density-warning" id="rightWarning" style="display: none;">
+                    ⚠️ 右侧面板信息密度检查
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">实时数据流</div>
+                    <div style="font-size: 10px; color: var(--text-muted); line-height: 1.5;">
+                        <div style="margin-bottom: 8px;">
+                            <strong style="color: var(--text-primary);">API状态:</strong> 
+                            <span style="color: var(--success);">已连接</span>
+                        </div>
+                        <div style="margin-bottom: 8px;">
+                            <strong style="color: var(--text-primary);">延迟:</strong> 
+                            <span id="latency">12ms</span>
+                        </div>
+                        <div style="margin-bottom: 8px;">
+                            <strong style="color: var(--text-primary);">更新频率:</strong> 
+                            <span id="updateRate">500/min</span>
+                        </div>
+                        <div>
+                            <strong style="color: var(--text-primary);">配额使用:</strong> 
+                            <span style="color: var(--warning);">333/500</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">TOP MOVERS</div>
+                    <div id="topMovers">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="nav-section">
+                    <div class="nav-title">系统警报</div>
+                    <div style="font-size: 10px; color: var(--text-muted);">
+                        <div style="color: var(--danger); margin-bottom: 4px;">
+                            🔴 HATO价格下跌-13.3%
+                        </div>
+                        <div style="color: var(--warning); margin-bottom: 4px;">  
+                            🟡 API配额使用67%
+                        </div>
+                        <div style="color: var(--info); margin-bottom: 4px;">
+                            🔵 新的AI推荐5项
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部状态栏 -->
+        <div class="terminal-status">
+            <div class="status-indicators">
+                <div class="status-indicator">
+                    <div class="status-dot"></div>
+                    <span>API_CONNECTED</span>
+                </div>
+                <div class="status-indicator">
+                    <div class="status-dot"></div>
+                    <span>REAL_TIME_DATA</span>
+                </div>
+                <div class="status-indicator">
+                    <div class="status-dot" style="background: var(--warning);"></div>
+                    <span>5_ALERTS</span>
+                </div>
+            </div>
+            <div>
+                <span>LATENCY: 12ms</span> | 
+                <span>UPDATES: 500/min</span> | 
+                <span>2025-08-08 20:34:12 UTC</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLayout = 'desktop';
+        let currentDensity = 'medium';
+        
+        // 生成模拟数据
+        const generateTableData = (rows = 50) => {
+            const players = [
+                'HATO, Jorrel', 'HAALAND, Erling', 'MESSI, Lionel', 'NEYMAR, Jr.',
+                'VAN_DIJK, Virgil', 'GOMES, Angel', 'BADIASHILE, Benoit', 'SIMONS, Xavi',
+                'TIMBER, Quinten', 'KUDUS, Mohammed', 'MARTINEZ, Lautaro', 'ALVAREZ, Julian'
+            ];
+            
+            const tbody = document.getElementById('dataTableBody');
+            tbody.innerHTML = '';
+            
+            const startTime = performance.now();
+            
+            for (let i = 0; i < rows; i++) {
+                const row = document.createElement('tr');
+                const player = players[i % players.length];
+                const age = 18 + Math.floor(Math.random() * 15);
+                const price = Math.floor(Math.random() * 200000) + 10000;
+                const change = (Math.random() - 0.5) * 30;
+                const volume = Math.floor(Math.random() * 10000000);
+                const marketCap = Math.floor(Math.random() * 1000000000);
+                const rating = (Math.random() * 30 + 70).toFixed(1);
+                
+                row.innerHTML = `
+                    <td class="player-name">${player}</td>
+                    <td>${age}</td>
+                    <td>$${price.toLocaleString()}</td>
+                    <td class="${change >= 0 ? 'price-positive' : 'price-negative'}">
+                        ${change >= 0 ? '+' : ''}${change.toFixed(1)}%
+                    </td>
+                    <td>$${volume.toLocaleString()}</td>
+                    <td>$${marketCap.toLocaleString()}</td>
+                    <td class="rating-excellent">${rating}</td>
+                    <td>${change > 5 ? 'BUY' : change < -5 ? 'SELL' : 'HOLD'}</td>
+                `;
+                tbody.appendChild(row);
+            }
+            
+            const endTime = performance.now();
+            const renderTime = Math.round(endTime - startTime);
+            
+            document.getElementById('perfIndicator').textContent = 
+                `PERF TEST: ${rows}行渲染耗时${renderTime}ms ${renderTime > 200 ? '❌' : '✅'}`;
+        };
+        
+        // 生成Top Movers数据
+        const generateTopMovers = () => {
+            const movers = [
+                { name: 'HAALAND_RM', price: '$356K', change: '+8.2%', positive: true },
+                { name: 'MESSI_RM', price: '$289K', change: '+6.1%', positive: true },
+                { name: 'SALAH_SO5', price: '$198K', change: '+4.8%', positive: true },
+                { name: 'NEYMAR_RM', price: '$156K', change: '-3.2%', positive: false }
+            ];
+            
+            const container = document.getElementById('topMovers');
+            container.innerHTML = movers.map(mover => `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 10px;">
+                    <span style="color: var(--text-primary);">${mover.name}</span>
+                    <span style="color: ${mover.positive ? 'var(--success)' : 'var(--danger)'};">
+                        ${mover.price} ${mover.change}
+                    </span>
+                </div>
+            `).join('');
+        };
+        
+        // 设置布局
+        const setLayout = (layout) => {
+            currentLayout = layout;
+            const terminalLayout = document.getElementById('terminalLayout');
+            terminalLayout.className = `terminal-layout layout-${layout}`;
+            
+            // 更新按钮状态
+            document.querySelectorAll('.control-btn').forEach(btn => {
+                if (btn.textContent === layout.toUpperCase()) {
+                    btn.classList.add('active');
+                } else if (['DESKTOP', 'TABLET', 'MOBILE'].includes(btn.textContent)) {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            // 根据布局调整数据量
+            const rowCount = layout === 'mobile' ? 20 : layout === 'tablet' ? 35 : 50;
+            generateTableData(rowCount);
+        };
+        
+        // 设置信息密度
+        const setDensity = (density) => {
+            currentDensity = density;
+            document.body.className = `density-${density}`;
+            
+            // 更新按钮状态
+            document.querySelectorAll('.control-btn').forEach(btn => {
+                if (btn.textContent === density.toUpperCase()) {
+                    btn.classList.add('active');
+                } else if (['HIGH', 'MEDIUM', 'LOW'].includes(btn.textContent)) {
+                    btn.classList.remove('active');
+                }
+            });
+        };
+        
+        // 切换警告显示
+        const toggleWarnings = () => {
+            const show = document.getElementById('showWarnings').checked;
+            document.querySelectorAll('.density-warning').forEach(warning => {
+                warning.style.display = show ? 'block' : 'none';
+            });
+        };
+        
+        // 切换性能指示器
+        const togglePerf = () => {
+            const show = document.getElementById('showPerf').checked;
+            document.getElementById('perfIndicator').style.display = show ? 'block' : 'none';
+        };
+        
+        // 模拟实时数据更新
+        const simulateRealTimeUpdates = () => {
+            // 更新延迟
+            const latency = Math.floor(Math.random() * 30) + 5;
+            document.getElementById('latency').textContent = `${latency}ms`;
+            
+            // 更新频率
+            const updateRate = Math.floor(Math.random() * 100) + 450;
+            document.getElementById('updateRate').textContent = `${updateRate}/min`;
+            
+            // 更新一些表格行的背景色以模拟数据变化
+            const rows = document.querySelectorAll('#dataTableBody tr');
+            if (rows.length > 0) {
+                const randomRow = rows[Math.floor(Math.random() * rows.length)];
+                randomRow.style.background = 'var(--terminal-elevated)';
+                setTimeout(() => {
+                    randomRow.style.background = '';
+                }, 1000);
+            }
+        };
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            generateTableData(50);
+            generateTopMovers();
+            setInterval(simulateRealTimeUpdates, 3000);
+        });
+        
+        // 响应式监听
+        window.addEventListener('resize', () => {
+            const width = window.innerWidth;
+            let newLayout;
+            if (width < 768) newLayout = 'mobile';
+            else if (width < 1024) newLayout = 'tablet'; 
+            else newLayout = 'desktop';
+            
+            if (newLayout !== currentLayout) {
+                setLayout(newLayout);
+            }
+        });
+    </script>
+</body>
+</html>
