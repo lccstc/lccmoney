@@ -1,0 +1,40 @@
+# 忽略后端文件
+backend/
+packages/shared/
+scripts/
+tests/
+
+# 忽略Python相关文件
+requirements.txt
+*.py
+__pycache__/
+*.pyc
+venv/
+
+# 忽略数据库文件
+*.sql
+*.db
+*.sqlite
+
+# 忽略Docker文件
+docker/
+Dockerfile*
+docker-compose*
+
+# 忽略配置文件
+.env
+.env.*
+!.env.example
+
+# 忽略文档（可选）
+docs/
+*.md
+!README.md
+
+# 忽略测试文件
+coverage/
+test-results/
+
+# 忽略开发工具
+Makefile
+*.log

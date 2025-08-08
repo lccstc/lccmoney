@@ -1,0 +1,285 @@
+name: Pull Request Tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  # PR质量检查
+  pr-quality-check:
+    name: PR Quality Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    # 检查提交消息格式
+    - name: Check commit messages
+      run: |
+        echo "检查提交消息格式..."
+        git log --oneline origin/${{ github.base_ref }}..${{ github.sha }} | while read line; do
+          if ! echo "$line" | grep -qE "^[a-f0-9]+ (feat|fix|docs|style|refactor|test|chore|perf)(\(.+\))?: .+"; then
+            echo "❌ 提交消息格式不正确: $line"
+            echo "正确格式: feat(scope): description"
+            exit 1
+          fi
+        done
+    
+    # 检查文件大小
+    - name: Check file sizes
+      run: |
+        echo "检查大文件..."
+        find . -name "*.js" -o -name "*.ts" -o -name "*.tsx" | while read file; do
+          size=$(stat -f%z "$file" 2>/dev/null || stat -c%s "$file" 2>/dev/null || echo 0)
+          if [ $size -gt 100000 ]; then
+            echo "⚠️ 大文件警告: $file (${size} bytes)"
+          fi
+        done
+    
+    # 检查TODO注释
+    - name: Check TODO comments
+      run: |
+        echo "检查TODO注释..."
+        todos=$(grep -r "TODO\|FIXME\|XXX" --include="*.ts" --include="*.tsx" --include="*.js" --include="*.py" . || true)
+        if [ ! -z "$todos" ]; then
+          echo "⚠️ 发现TODO注释:"
+          echo "$todos"
+        fi
+
+  # 快速反馈测试
+  quick-feedback:
+    name: Quick Feedback Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Quick lint check
+      run: npm run lint -- --max-warnings 0
+    
+    - name: TypeScript check
+      run: npm run type-check
+    
+    - name: Unit tests (fast)
+      run: npm run test -- --passWithNoTests
+    
+    - name: Build check
+      run: npm run build
+      env:
+        NODE_ENV: test
+
+  # 变更影响分析
+  change-impact-analysis:
+    name: Change Impact Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Analyze changed files
+      run: |
+        echo "分析变更文件..."
+        
+        # 获取变更文件列表
+        changed_files=$(git diff --name-only origin/${{ github.base_ref }}...${{ github.sha }})
+        
+        echo "变更文件:"
+        echo "$changed_files"
+        
+        # 分析影响
+        frontend_changed=false
+        backend_changed=false
+        tests_changed=false
+        docs_changed=false
+        
+        while IFS= read -r file; do
+          case "$file" in
+            *.ts|*.tsx|*.js|*.jsx|components/*|pages/*|app/*|styles/*)
+              frontend_changed=true
+              ;;
+            *.py|packages/shared/*|services/*|tests/services/*)
+              backend_changed=true
+              ;;
+            tests/*|__tests__/*|*.test.*|*.spec.*)
+              tests_changed=true
+              ;;
+            docs/*|*.md|README*)
+              docs_changed=true
+              ;;
+          esac
+        done <<< "$changed_files"
+        
+        echo "影响分析:"
+        echo "frontend_changed=$frontend_changed" >> $GITHUB_ENV
+        echo "backend_changed=$backend_changed" >> $GITHUB_ENV
+        echo "tests_changed=$tests_changed" >> $GITHUB_ENV
+        echo "docs_changed=$docs_changed" >> $GITHUB_ENV
+        
+        # 输出建议
+        if [ "$frontend_changed" = true ]; then
+          echo "🎨 前端代码有变更 - 建议运行完整的前端测试"
+        fi
+        
+        if [ "$backend_changed" = true ]; then
+          echo "⚙️ 后端代码有变更 - 建议运行集成测试"
+        fi
+        
+        if [ "$tests_changed" = true ]; then
+          echo "🧪 测试代码有变更 - 验证测试覆盖率"
+        fi
+
+  # 性能回归测试
+  performance-regression:
+    name: Performance Regression Test
+    runs-on: ubuntu-latest
+    if: contains(github.event.pull_request.changed_files, '*.ts') || contains(github.event.pull_request.changed_files, '*.tsx')
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Build for performance test
+      run: npm run build
+      env:
+        NODE_ENV: production
+    
+    - name: Run Lighthouse CI
+      run: |
+        npm install -g @lhci/cli@0.12.x
+        lhci autorun
+      env:
+        LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+
+  # 安全检查
+  security-check:
+    name: Security Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Check for secrets
+      run: |
+        echo "检查敏感信息..."
+        
+        # 检查常见的敏感信息模式
+        if grep -r -i "password\|secret\|api_key\|private_key" --include="*.ts" --include="*.js" --include="*.py" . | grep -v ".env.example" | grep -v "test" | grep -v "example"; then
+          echo "⚠️ 可能包含敏感信息，请检查:"
+          grep -r -i "password\|secret\|api_key\|private_key" --include="*.ts" --include="*.js" --include="*.py" . | grep -v ".env.example" | grep -v "test" | grep -v "example"
+        fi
+    
+    - name: Check dependencies
+      run: |
+        npm audit --audit-level moderate
+
+  # PR标签自动化
+  pr-labeler:
+    name: Auto Label PR
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Label PR based on changes
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const { data: files } = await github.rest.pulls.listFiles({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            pull_number: context.issue.number
+          });
+          
+          const labels = new Set();
+          
+          for (const file of files) {
+            if (file.filename.match(/\.(ts|tsx|js|jsx)$/)) {
+              labels.add('frontend');
+            }
+            if (file.filename.match(/\.py$/)) {
+              labels.add('backend');
+            }
+            if (file.filename.includes('test') || file.filename.includes('spec')) {
+              labels.add('tests');
+            }
+            if (file.filename.match(/\.(md|txt)$/)) {
+              labels.add('documentation');
+            }
+            if (file.filename.includes('package.json') || file.filename.includes('requirements.txt')) {
+              labels.add('dependencies');
+            }
+          }
+          
+          const labelsToAdd = Array.from(labels);
+          if (labelsToAdd.length > 0) {
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              labels: labelsToAdd
+            });
+          }
+
+  # PR检查总结
+  pr-check-summary:
+    name: PR Check Summary
+    runs-on: ubuntu-latest
+    needs: [pr-quality-check, quick-feedback, change-impact-analysis, security-check]
+    if: always()
+    
+    steps:
+    - name: Summary
+      run: |
+        echo "## PR检查总结 📊" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        if [ "${{ needs.pr-quality-check.result }}" = "success" ]; then
+          echo "✅ 代码质量检查通过" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ 代码质量检查失败" >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        if [ "${{ needs.quick-feedback.result }}" = "success" ]; then
+          echo "✅ 快速反馈测试通过" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ 快速反馈测试失败" >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        if [ "${{ needs.security-check.result }}" = "success" ]; then
+          echo "✅ 安全检查通过" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ 安全检查失败" >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "🔍 详细结果请查看各个检查作业的日志" >> $GITHUB_STEP_SUMMARY

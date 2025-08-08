@@ -149,3 +149,7 @@ Thumbs.db
 # Nested git repos (handled as submodules)
 BMAD-METHOD/
 docs/
+# Sentry Config File
+.env.sentry-build-plugin
+
+.vercel

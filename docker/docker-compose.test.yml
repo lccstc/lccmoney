@@ -1,0 +1,111 @@
+version: '3.8'
+
+# 测试环境Docker Compose配置
+# 用于集成测试和CI/CD流程
+
+services:
+  # 测试用PostgreSQL数据库
+  postgres-test:
+    image: postgres:15
+    container_name: sorare-postgres-test
+    environment:
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_pass_123
+      POSTGRES_DB: sorare_test
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5433:5432"  # 避免与本地PostgreSQL冲突
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+      - ./init-test-db.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d sorare_test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - test-network
+
+  # 测试用Redis缓存
+  redis-test:
+    image: redis:7-alpine
+    container_name: sorare-redis-test
+    ports:
+      - "6380:6379"  # 避免与本地Redis冲突
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_test_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - test-network
+
+  # 测试环境管理容器
+  test-runner:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.test
+    container_name: sorare-test-runner
+    environment:
+      - NODE_ENV=test
+      - TEST_DATABASE_URL=postgresql://test_user:test_pass_123@postgres-test:5432/sorare_test
+      - REDIS_URL=redis://redis-test:6379
+      - SORARE_API_KEY=${SORARE_API_KEY:-test_api_key}
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    volumes:
+      - ..:/app
+      - test_node_modules:/app/node_modules
+      - test_coverage:/app/coverage
+    working_dir: /app
+    command: ["tail", "-f", "/dev/null"]  # 保持容器运行
+    networks:
+      - test-network
+    profiles:
+      - test
+
+  # 数据库迁移服务
+  db-migrate:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.test
+    container_name: sorare-db-migrate
+    environment:
+      - DATABASE_URL=postgresql://test_user:test_pass_123@postgres-test:5432/sorare_test
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    volumes:
+      - ../scripts:/scripts
+      - ../tests:/tests
+    working_dir: /scripts
+    command: ["python", "setup-test-database.py"]
+    networks:
+      - test-network
+    profiles:
+      - migrate
+
+volumes:
+  postgres_test_data:
+    driver: local
+  redis_test_data:
+    driver: local
+  test_node_modules:
+    driver: local
+  test_coverage:
+    driver: local
+
+networks:
+  test-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
